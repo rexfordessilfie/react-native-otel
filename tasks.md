@@ -47,9 +47,34 @@
 - [x] 21. Integration test – mock HTTP OTLP server verify payload structure
 - [~] 22. OTLP protobuf – **Future**: requires protobufjs (~30 KB), significant scope
 
+## Group 7 – Native crash capture (optional native module)
+
+- [x] 23. JS replay – `installNativeCrashInstrumentation({ exporter })` drains native
+  crash records on launch and re-exports them as `crash.native.*` spans (reuses the
+  errors.ts replay + the span exporter's WAL/retry/resource)
+- [x] 24. Android capture – manifest-merged `ContentProvider` auto-installs a chained
+  `setDefaultUncaughtExceptionHandler`; per-crash JSON in `filesDir/rn-otel-crashes`;
+  legacy bridge `consumePendingCrashes` (old + new arch)
+- [x] 25. iOS capture – `+load` installs `NSSetUncaughtExceptionHandler` +
+  async-signal-safe `sigaction` handlers (SIGABRT/SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGTRAP);
+  `RCTBridgeModule` `consumePendingCrashes`; podspec + `react-native.config.js`
+- [x] 26. `crashNativeForTesting()` dev trigger + example wiring + docs
+- [~] 27. Symbolication – **Future**: server-side via R8 `mapping.txt` + iOS dSYM upload
+  keyed by `service.version`/`app.build` (capture-side ready; upload/backend deferred)
+- [~] 28. Android NDK (C/C++ signal) capture – **Future**: needs POSIX signal handling
+  + `.so` symbolication; most Android crashes are JVM (covered by #24)
+- [~] 29. iOS Mach-exception fidelity – **Future**: escalate to KSCrash/PLCrashReporter
+  only if field data shows the signal/NSException handlers miss real crashes
+- [~] 30. Codegen TurboModule spec – **Future**: the legacy bridge already works on both
+  arches; add a typed spec only if desired
+
 ---
 
 ## Notes
 
 - OTLP protobuf marked as future: would add ~30 KB to bundle, needs `protobufjs` dep.
   Track in a separate issue when there is clear user demand.
+- Native crash capture (Group 7) is opt-in and ships native code, so it only runs in
+  bare / prebuilt apps (not Expo Go). The pure-JS core keeps its zero-native-dep story;
+  README positioning was updated accordingly. On-device compile + a real crash test are
+  the remaining verification gates (cannot be exercised in CI/JS unit tests).
