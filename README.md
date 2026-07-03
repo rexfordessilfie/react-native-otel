@@ -1,6 +1,6 @@
 # react-native-otel
 
-Lightweight [OpenTelemetry](https://opentelemetry.io/) SDK for React Native. Zero native dependencies — works in Expo managed workflow, bare React Native, and any Hermes-powered app.
+Lightweight [OpenTelemetry](https://opentelemetry.io/) SDK for React Native. The core (tracing, metrics, logs) is pure TypeScript with zero native dependencies — works in Expo managed workflow, bare React Native, and any Hermes-powered app. Native crash capture is an optional add-on for bare/prebuilt apps.
 
 [![npm version](https://img.shields.io/npm/v/react-native-otel)](https://www.npmjs.com/package/react-native-otel)
 [![license](https://img.shields.io/npm/l/react-native-otel)](LICENSE)
@@ -77,7 +77,7 @@ Lightweight [OpenTelemetry](https://opentelemetry.io/) SDK for React Native. Zer
 - **Custom resource attributes** — merge arbitrary key/value pairs into the OTLP resource
 - **Cryptographic IDs** — 128-bit trace IDs and 64-bit span IDs via `crypto.getRandomValues()`
 - **React integration** — `OtelProvider`, `useOtel` hook, optional error boundary
-- **Zero native code** — pure TypeScript, no linking required
+- **Pure-TypeScript core** — no native linking for tracing/metrics/logs (Expo-managed friendly); native crash capture is an optional add-on (bare/prebuilt apps)
 
 ---
 
@@ -447,6 +447,18 @@ In production, the raw bundle stack trace is captured. To resolve exact source l
 - **EAS Build** — enable `"sourceMap": true` in your `eas.json` build profile, then upload the generated `.map` file.
 - **Bare React Native** — pass `--sourcemap-output <file>` to `react-native bundle` and upload the resulting map.
 - Most backends (Datadog, Grafana Faro, Sentry) have a source-map upload CLI that maps `exception.stacktrace` bundle offsets back to source files automatically.
+
+**Native crashes (optional):** The pure-JS handler above only sees the JS thread. To also capture native crashes (Android JVM/Kotlin uncaught exceptions; iOS in progress), the package ships an optional native module that installs OS-level handlers at app startup and persists each crash to disk. Call `installNativeCrashInstrumentation` once after `otel.init(...)`; on the next launch it drains the persisted records and exports them as `crash.native.{type}` spans through your span exporter — reusing the same WAL, retry, and resource attributes as JS crashes.
+
+```ts
+import { otel, installNativeCrashInstrumentation } from 'react-native-otel';
+
+otel.init({ ...config, exporter });
+// Drains and exports any native crashes captured on the previous run.
+installNativeCrashInstrumentation({ exporter });
+```
+
+Requirements: the native module must be linked, so this works in **bare React Native** and **Expo prebuilt / dev-client** apps — **not Expo Go**, where it safely no-ops. Currently **Android** only (iOS in progress). NDK (C/C++) crashes are not yet covered. Production stack traces are raw addresses/obfuscated; symbolicate server-side by uploading the R8 `mapping.txt` (and, later, iOS dSYMs) keyed by `service.version` / `app.build`.
 
 ---
 

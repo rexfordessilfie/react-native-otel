@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!--
+      Auto-init provider. The manifest merger folds this into the host app, and
+      its onCreate() runs during Application startup (before React initializes),
+      so the crash handler is installed before crashes can occur. Same pattern
+      Firebase / androidx.startup use. `${applicationId}` keeps the authority
+      unique per app.
+    -->
+    <provider
+      android:name="com.rnotel.nativecrash.RNOtelCrashInitProvider"
+      android:authorities="${applicationId}.rnotelcrashinit"
+      android:exported="false"
+      android:initOrder="100" />
+  </application>
+</manifest>
