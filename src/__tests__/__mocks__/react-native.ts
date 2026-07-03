@@ -5,5 +5,6 @@ export const AppState = {
 export const NativeModules = {
   RNOtelNativeCrash: {
     consumePendingCrashes: jest.fn(async () => [] as unknown[]),
+    crashNow: jest.fn(),
   },
 };

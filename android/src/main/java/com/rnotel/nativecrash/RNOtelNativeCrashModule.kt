@@ -28,6 +28,16 @@ class RNOtelNativeCrashModule(private val reactContext: ReactApplicationContext)
     }
   }
 
+  /**
+   * Testing utility: raise an uncaught exception on a fresh thread so it reaches
+   * the default uncaught-exception handler (not RN's native-module call wrapper),
+   * exercising the capture path end-to-end. For development/testing only.
+   */
+  @ReactMethod
+  fun crashNow() {
+    Thread { throw RuntimeException("react-native-otel test native crash") }.start()
+  }
+
   companion object {
     const val NAME = "RNOtelNativeCrash"
   }

@@ -21,4 +21,10 @@ RCT_EXPORT_METHOD(consumePendingCrashes
   }
 }
 
+// Testing utility: abort() raises SIGABRT, exercising the signal handler path
+// end-to-end. For development/testing only.
+RCT_EXPORT_METHOD(crashNow) {
+  abort();
+}
+
 @end

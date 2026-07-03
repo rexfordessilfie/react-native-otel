@@ -3,11 +3,13 @@ import { NativeModules } from 'react-native';
 import type { ReadonlySpan } from '../core/span';
 import {
   installNativeCrashInstrumentation,
+  crashNativeForTesting,
   type NativeCrashRecord,
 } from '../instrumentation/native-crash';
 
 const consumeMock = NativeModules.RNOtelNativeCrash
   .consumePendingCrashes as jest.Mock;
+const crashNowMock = NativeModules.RNOtelNativeCrash.crashNow as jest.Mock;
 
 const makeRecord = (
   overrides: Partial<NativeCrashRecord> = {}
@@ -134,6 +136,22 @@ describe('installNativeCrashInstrumentation', () => {
 
     expect(count).toBe(0);
     expect(exporter.exported).toHaveLength(0);
+    (NativeModules as Record<string, unknown>).RNOtelNativeCrash = original;
+  });
+});
+
+describe('crashNativeForTesting', () => {
+  it('invokes the native crashNow when available', () => {
+    crashNativeForTesting();
+    expect(crashNowMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('is a no-op when the native module is not linked', () => {
+    const original = NativeModules.RNOtelNativeCrash;
+    (NativeModules as Record<string, unknown>).RNOtelNativeCrash = undefined;
+
+    expect(() => crashNativeForTesting()).not.toThrow();
+
     (NativeModules as Record<string, unknown>).RNOtelNativeCrash = original;
   });
 });

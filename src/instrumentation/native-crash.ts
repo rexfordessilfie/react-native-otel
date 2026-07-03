@@ -58,6 +58,8 @@ interface RNOtelNativeCrashModule {
    * exporter's WAL owns delivery retry once a record is handed off.
    */
   consumePendingCrashes(): Promise<Array<string | NativeCrashRecord>>;
+  /** Testing utility: trigger a real native crash. Development/testing only. */
+  crashNow?(): void;
 }
 
 const getNativeModule = (): RNOtelNativeCrashModule | undefined => {
@@ -106,4 +108,16 @@ export async function installNativeCrashInstrumentation(params: {
     // Native read failed — nothing to replay this session.
   }
   return exported;
+}
+
+/**
+ * Trigger a real native crash to verify the capture → replay flow end-to-end.
+ * **Development/testing only** — never call this in production code. No-op when
+ * the native module is unavailable.
+ */
+export function crashNativeForTesting(): void {
+  const native = getNativeModule();
+  if (native && typeof native.crashNow === 'function') {
+    native.crashNow();
+  }
 }

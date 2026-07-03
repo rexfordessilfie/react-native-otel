@@ -458,7 +458,16 @@ otel.init({ ...config, exporter });
 installNativeCrashInstrumentation({ exporter });
 ```
 
-Requirements: the native module must be linked, so this works in **bare React Native** and **Expo prebuilt / dev-client** apps — **not Expo Go**, where it safely no-ops. Currently **Android** only (iOS in progress). NDK (C/C++) crashes are not yet covered. Production stack traces are raw addresses/obfuscated; symbolicate server-side by uploading the R8 `mapping.txt` (and, later, iOS dSYMs) keyed by `service.version` / `app.build`.
+Requirements: the native module must be linked, so this works in **bare React Native** and **Expo prebuilt / dev-client** apps — **not Expo Go**, where it safely no-ops. Covers **Android** (JVM/Kotlin uncaught exceptions) and **iOS** (ObjC/Swift `NSException` + fatal POSIX signals: SIGABRT/SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGTRAP). NDK (C/C++) crashes are not yet covered. Production stack traces are raw addresses/obfuscated; symbolicate server-side by uploading the R8 `mapping.txt` and iOS dSYMs keyed by `service.version` / `app.build`.
+
+No Expo config plugin is required — the module autolinks during `expo prebuild`. In the Expo example: `cd example && npx expo prebuild && npx expo run:ios` (or `run:android`), then use the **Trigger native crash** button:
+
+```ts
+import { crashNativeForTesting } from 'react-native-otel';
+crashNativeForTesting(); // testing only — triggers a real native crash
+```
+
+Relaunch after the crash; `installNativeCrashInstrumentation` drains and exports the `crash.native.*` span on startup.
 
 ---
 

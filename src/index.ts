@@ -80,7 +80,10 @@ export type {
 } from './instrumentation/network';
 export { installErrorInstrumentation } from './instrumentation/errors';
 export type { StorageAdapter } from './instrumentation/errors';
-export { installNativeCrashInstrumentation } from './instrumentation/native-crash';
+export {
+  installNativeCrashInstrumentation,
+  crashNativeForTesting,
+} from './instrumentation/native-crash';
 export type { NativeCrashRecord } from './instrumentation/native-crash';
 export {
   createFetchInstrumentation,

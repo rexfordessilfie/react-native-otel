@@ -5,18 +5,25 @@ import {
   ConsoleSpanExporter,
   ConsoleMetricExporter,
   ConsoleLogExporter,
+  installNativeCrashInstrumentation,
+  crashNativeForTesting,
 } from 'react-native-otel';
 
 // Initialize otel at module scope before rendering
+const spanExporter = new ConsoleSpanExporter();
 otel.init({
   serviceName: 'react-native-otel-example',
   serviceVersion: '0.1.0',
-  exporter: new ConsoleSpanExporter(),
+  exporter: spanExporter,
   metricExporter: new ConsoleMetricExporter(),
   logExporter: new ConsoleLogExporter(),
   sampleRate: 1.0,
   debug: true,
 });
+
+// Drain and export any native crash captured on the previous run. No-op in
+// Expo Go / JS-only installs (requires the native module — run `expo prebuild`).
+installNativeCrashInstrumentation({ exporter: spanExporter });
 
 export default function App() {
   const [screen, setScreen] = useState<'home' | 'detail'>('home');
@@ -62,6 +69,17 @@ export default function App() {
         </Text>
       </TouchableOpacity>
 
+      <TouchableOpacity
+        style={[styles.button, styles.crashButton]}
+        onPress={() => crashNativeForTesting()}
+      >
+        <Text style={styles.buttonText}>Trigger native crash</Text>
+      </TouchableOpacity>
+      <Text style={styles.hint}>
+        Requires a native build (`expo prebuild` + dev client). After the crash,
+        relaunch — the crash span is exported to the console on startup.
+      </Text>
+
       <Text style={styles.screen}>Current screen: {screen}</Text>
     </View>
   );
@@ -102,6 +120,16 @@ const styles = StyleSheet.create({
   },
   navButton: {
     backgroundColor: '#34C759',
+  },
+  crashButton: {
+    backgroundColor: '#FF3B30',
+  },
+  hint: {
+    fontSize: 12,
+    color: '#999',
+    textAlign: 'center',
+    marginTop: 4,
+    maxWidth: 260,
   },
   buttonText: {
     color: '#fff',
