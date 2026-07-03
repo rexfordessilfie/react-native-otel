@@ -9151,11 +9151,12 @@ __metadata:
     react-native: "npm:0.83.2"
     react-native-builder-bob: "npm:^0.40.13"
     react-native-monorepo-config: "npm:^0.3.3"
+    react-native-otel: "workspace:*"
     react-native-web: "npm:~0.21.0"
   languageName: unknown
   linkType: soft
 
-"react-native-otel@workspace:.":
+"react-native-otel@workspace:*, react-native-otel@workspace:.":
   version: 0.0.0-use.local
   resolution: "react-native-otel@workspace:."
   dependencies:
