@@ -59,8 +59,10 @@
   async-signal-safe `sigaction` handlers (SIGABRT/SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGTRAP);
   `RCTBridgeModule` `consumePendingCrashes`; podspec + `react-native.config.js`
 - [x] 26. `crashNativeForTesting()` dev trigger + example wiring + docs
-- [~] 27. Symbolication – **Future**: server-side via R8 `mapping.txt` + iOS dSYM upload
-  keyed by `service.version`/`app.build` (capture-side ready; upload/backend deferred)
+- [x] 27. Symbolication upload – `react-native-otel-upload-symbols` CLI
+  (scripts/upload-symbols.mjs) posts iOS dSYMs (+UUIDs), Android R8 `mapping.txt`,
+  and JS source maps to a configurable endpoint, keyed by `service`/`version`/`build`.
+  Backend-side symbolication-on-ingest is the receiver's responsibility.
 - [~] 28. Android NDK (C/C++ signal) capture – **Future**: needs POSIX signal handling
   + `.so` symbolication; most Android crashes are JVM (covered by #24)
 - [~] 29. iOS Mach-exception fidelity – **Future**: escalate to KSCrash/PLCrashReporter
