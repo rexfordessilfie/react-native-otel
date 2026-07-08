@@ -84,3 +84,7 @@ android/generated
 
 # React Native Nitro Modules
 nitrogen/
+
+# Expo prebuild output (regenerate with `expo prebuild`)
+example/android
+example/ios

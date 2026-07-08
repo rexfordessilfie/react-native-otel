@@ -1,6 +1,6 @@
 # react-native-otel
 
-Lightweight [OpenTelemetry](https://opentelemetry.io/) SDK for React Native. Zero native dependencies — works in Expo managed workflow, bare React Native, and any Hermes-powered app.
+Lightweight [OpenTelemetry](https://opentelemetry.io/) SDK for React Native. The core (tracing, metrics, logs) is pure TypeScript with zero native dependencies — works in Expo managed workflow, bare React Native, and any Hermes-powered app. Native crash capture is an optional add-on for bare/prebuilt apps.
 
 [![npm version](https://img.shields.io/npm/v/react-native-otel)](https://www.npmjs.com/package/react-native-otel)
 [![license](https://img.shields.io/npm/l/react-native-otel)](LICENSE)
@@ -77,7 +77,7 @@ Lightweight [OpenTelemetry](https://opentelemetry.io/) SDK for React Native. Zer
 - **Custom resource attributes** — merge arbitrary key/value pairs into the OTLP resource
 - **Cryptographic IDs** — 128-bit trace IDs and 64-bit span IDs via `crypto.getRandomValues()`
 - **React integration** — `OtelProvider`, `useOtel` hook, optional error boundary
-- **Zero native code** — pure TypeScript, no linking required
+- **Pure-TypeScript core** — no native linking for tracing/metrics/logs (Expo-managed friendly); native crash capture is an optional add-on (bare/prebuilt apps)
 
 ---
 
@@ -447,6 +447,51 @@ In production, the raw bundle stack trace is captured. To resolve exact source l
 - **EAS Build** — enable `"sourceMap": true` in your `eas.json` build profile, then upload the generated `.map` file.
 - **Bare React Native** — pass `--sourcemap-output <file>` to `react-native bundle` and upload the resulting map.
 - Most backends (Datadog, Grafana Faro, Sentry) have a source-map upload CLI that maps `exception.stacktrace` bundle offsets back to source files automatically.
+
+**Native crashes (optional):** The pure-JS handler above only sees the JS thread. To also capture native crashes (Android JVM/Kotlin uncaught exceptions; iOS in progress), the package ships an optional native module that installs OS-level handlers at app startup and persists each crash to disk. Call `installNativeCrashInstrumentation` once after `otel.init(...)`; on the next launch it drains the persisted records and exports them as `crash.native.{type}` spans through your span exporter — reusing the same WAL, retry, and resource attributes as JS crashes.
+
+```ts
+import { otel, installNativeCrashInstrumentation } from 'react-native-otel';
+
+otel.init({ ...config, exporter });
+// Drains and exports any native crashes captured on the previous run.
+installNativeCrashInstrumentation({ exporter });
+```
+
+Requirements: the native module must be linked, so this works in **bare React Native** and **Expo prebuilt / dev-client** apps — **not Expo Go**, where it safely no-ops. Covers **Android** (JVM/Kotlin uncaught exceptions) and **iOS** (ObjC/Swift `NSException` + fatal POSIX signals: SIGABRT/SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGTRAP). NDK (C/C++) crashes are not yet covered.
+
+#### Symbolicating production crashes
+
+Release native stacks are raw addresses (iOS) / R8-obfuscated (Android), and JS stacks are bundle offsets. Upload the symbol artifacts to your symbolication backend so it can resolve them server-side. The package ships a CLI that posts each artifact to a configurable endpoint, keyed by the same identifiers the SDK stamps on every span (`service.name` / `service.version` / `app.build`, plus each dSYM's UUID for iOS):
+
+```sh
+# iOS dSYMs (point at your Release products dir or .xcarchive)
+npx react-native-otel-upload-symbols --platform ios \
+  --endpoint "$OTEL_SYMBOLS_ENDPOINT" --token "$OTEL_SYMBOLS_TOKEN" \
+  --service my-app --service-version 1.2.3 --app-build 456 \
+  --dsym ios/build/Build/Products/Release-iphoneos
+
+# Android R8 mapping
+npx react-native-otel-upload-symbols --platform android \
+  --service my-app --service-version 1.2.3 --app-build 456 \
+  --mapping android/app/build/outputs/mapping/release/mapping.txt
+
+# JS source map (generate with `--sourcemap-output` from `react-native bundle`, or EAS `"sourceMap": true`)
+npx react-native-otel-upload-symbols --platform js \
+  --service my-app --service-version 1.2.3 \
+  --sourcemap dist/index.android.bundle.map
+```
+
+Endpoint/token/service fields can also come from env (`OTEL_SYMBOLS_ENDPOINT`, `OTEL_SYMBOLS_TOKEN`, `OTEL_SERVICE_NAME`, `OTEL_SERVICE_VERSION`, `OTEL_APP_BUILD`); add `--dry-run` to preview. Each artifact is sent as one `multipart/form-data` POST (fields: `service`, `serviceVersion`, `appBuild`, `platform`, `type`, `uuids`, `filename`; `file` gzipped for mapping/source maps) — your collector/receiver stores it and symbolicates on ingest by matching those identifiers against the exported crash spans.
+
+No Expo config plugin is required — the module autolinks during `expo prebuild`. In the Expo example: `cd example && npx expo prebuild && npx expo run:ios` (or `run:android`), then use the **Trigger native crash** button:
+
+```ts
+import { crashNativeForTesting } from 'react-native-otel';
+crashNativeForTesting(); // testing only — triggers a real native crash
+```
+
+Relaunch after the crash; `installNativeCrashInstrumentation` drains and exports the `crash.native.*` span on startup.
 
 ---
 
